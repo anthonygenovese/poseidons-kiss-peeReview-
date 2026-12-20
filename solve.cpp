@@ -1,6 +1,6 @@
 #include <bits/stdc++.h>
 using namespace std;
-float D=6; // cell size in mm, overridden by argv[1]
+float D=6; // cell size mm, overridden by argv[1]
 const int W=84,H=90,N=W*H;
 const float dt=.0015;
 struct P{float x,y,u,v; };
@@ -44,4 +44,53 @@ ofstream out;if(save)out.open(file,ios::binary);
  float tc=sqrtf((330+r-bottom-32)/4905),dur=64/(9810*tc);
  if(t>=tc) by=bottom+32*powf(max(0.f,1-(t-tc)/dur),2);
  float bv=(by-prev)/dt;prev=by;
- memcpy(U,0,0); // placeholder replaced below
+ for(int k=0;k<N;k++){U[k].w=U[k].s=U[k].old=0;V[k].w=V[k].s=V[k].old=0;mass[k]=0;type[k]=0;}
+ wet.clear();
+ for(int j=0;j<H;j++)for(int i=0;i<W;i++){
+  float x=(i+.5-42)*D,y=(j-1.5)*D;
+  type[i+j*W]=(j<2||j>H-3||x<leftx[j]||x>rightx[j])?-1:((x-x0)*(x-x0)+(y-by)*(y-by)<r*r?-2:0);}
+ for(auto &a:p){
+  a.v-=9810*dt;
+  float x=a.x/D+42,y=a.y/D+2;
+  splat(U,x,y-.5,a.u,true);splat(V,x-.5,y,a.v,true);
+  int k=int(x)+int(y)*W;
+  if(type[k]==0){wet.push_back(k);type[k]=1;}
+  mass[k]+=1;
+ }
+ for(int k:wet)for(int q=0;q<4;q++){
+  auto &f=q<2?U[k+q]:V[k+(q-2)*W];
+  int ty=type[k+(q==0?-1:q==1?1:q==2?-W:W)];
+  if(f.w>0){f.s/=f.w;f.w=-1;}
+  if(ty<0){f.s=q>1&&ty==-2?bv:0;f.w=-1;}
+  f.old=f.s;
+ }
+ for(int it=0;it<19;it++)for(int k:wet){
+  int l=type[k-1]>=0,rr=type[k+1]>=0,b=type[k-W]>=0,h=type[k+W]>=0;
+  float div=U[k+1].s-U[k].s+V[k+W].s-V[k].s;
+  float dp=1.55f*(div-max(0.f,mass[k]-5)*45)/max(1,l+rr+b+h);
+  U[k].s+=dp*l;U[k+1].s-=dp*rr;V[k].s+=dp*b;V[k+W].s-=dp*h;
+ }
+ for(auto &a:p){
+  float x=a.x/D+42,y=a.y/D+2;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+   int k=(int(y)+j)*W+int(x)+i;if(U[k].w>0)U[k].w=0;if(V[k].w>0)V[k].w=0;}
+ }
+ for(int k:wet){U[k].w=U[k+1].w=V[k].w=V[k+W].w=1;}
+ for(auto &a:p){
+  float x=a.x/D+42,y=a.y/D+2;
+  splat(U,x,y-.5,a.u,false);splat(V,x-.5,y,a.v,false);
+  a.x+=a.u*dt;a.y+=a.v*dt;
+  float dx=a.x-x0,dy=a.y-by,d=sqrtf(dx*dx+dy*dy);
+  if(d<r+1&&d>.001){dx/=d;dy/=d;a.x=x0+dx*(r+1);a.y=by+dy*(r+1);float q=min(0.f,a.u*dx+(a.v-bv)*dy);a.u-=dx*q;a.v-=dy*q;}
+  a.y=clamp(a.y,1.5f,500.f);
+  if(a.y<=1.5)a.v=0;
+  float ll=-interp(L,a.y)+1,rr=interp(R,a.y)-1;
+  if(a.x<ll||a.x>rr){a.x=clamp(a.x,ll,rr);a.u=0;}
+  if(a.y>=197)count++;
+  peak=max(peak,a.y-100);
+ }
+ cnt=max(cnt,count);
+ if(save&&step%4==0){out.write((char*)&by,4);out.write((char*)p.data(),p.size()*sizeof(P));}
+ }
+ cout<<peak<<" "<<cnt<<endl;
+}

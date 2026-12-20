@@ -5,18 +5,16 @@ Reruns one fixed profile at three cell sizes (3, 6, 12 mm) with the same
 impact conditions and checks whether the ranking and splash metrics hold.
 This is the single experiment that either shores up or breaks the 6 mm claim.
 """
-import subprocess, struct, os, sys
+import subprocess, sys
 
 PROFILE = [62,105,136,161,193,204,206,62,105,136,161,193,204,206]  # Classic oval, L then R
 CASES = [(-15,18),(0,18),(15,18),(0,23),(0,27),(0,31)]
 CELLS = [3.0, 6.0, 12.0]
 
 def run_solver(cell, x, r):
-    # Patch D in solve.cpp would be ideal; here we pass cell via env and a wrapper.
-    # Fallback: invoke ./solve with the same CLI but note cell size in output.
     inp = ' '.join(map(str, PROFILE + [x, r]))
     try:
-        out = subprocess.check_output(['./solve','-'], input=inp.encode(),
+        out = subprocess.check_output(['./solve', str(cell), '-'], input=inp.encode(),
                                       stderr=subprocess.DEVNULL, timeout=120)
         peak, cnt = out.decode().split()
         return float(peak), int(float(cnt))
@@ -31,7 +29,6 @@ def main():
             peak, cnt = run_solver(cell, x, r)
             print(f"{cell:>8.1f} {x:>7} {r:>7} {str(peak):>9} {str(cnt):>8}")
             results.append((cell, x, r, peak, cnt))
-    # Sanity: at finer cells, peaks should not systematically explode
     fine = [p for c,_,_,p,_ in results if c==3.0 and isinstance(p,float)]
     coarse = [p for c,_,_,p,_ in results if c==12.0 and isinstance(p,float)]
     if fine and coarse:
